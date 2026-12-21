@@ -32,8 +32,10 @@ Common options:
   --wall-usd <USD>    Minimum L2 wall USD threshold for stream alerts (default: 250000)
   --webhook <URL>     Webhook URL for stream alerts (dry-run unless --live is set)
   --live              Enable live HTTP POST delivery to --webhook
-  --format <FMT>      Export format: json | csv (default: json)
-  --out <PATH>        Output file path for export command
+  --leverages <LIST>  Leverage tiers for heatmap, optionally weighted (e.g. 5,10,25,50 or 5:1,10:3,25:2,50:1)
+  --html <PATH>       Write a self-contained dark-theme HTML heatmap (heatmap command)
+  --format <FMT>      Export format: json | csv (default: json, or csv when --out ends in .csv)
+  --out <PATH>        Output file path for export command, or liquidation cluster export for heatmap
   --testnet           Connect to Hyperliquid testnet
   --json              Output structured JSON (or NDJSON for stream)
   --help              Show this help text

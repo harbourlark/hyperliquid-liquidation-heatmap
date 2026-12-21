@@ -50,6 +50,8 @@ export interface HeatmapSummary {
   maxLeverage: number;
   rangePct: number;
   leverages: number[];
+  /** Normalised share of modelled open interest per leverage tier (weights sum to 1). */
+  leverageWeights: Array<{ leverage: number; weight: number }>;
   totalEstimatedLongLiqUsd: number;
   totalEstimatedShortLiqUsd: number;
   topLongMagnet: HeatmapBucket | null;

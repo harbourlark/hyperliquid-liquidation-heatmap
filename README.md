@@ -14,6 +14,9 @@ Built on [`@siebly/hyperliquid-api`](https://www.npmjs.com/package/@siebly/hyper
 - **On-chain wallet liquidation scanner (`wallets`)**: Queries live Hyperliquid clearinghouse positions across custom `0x` addresses or top public mainnet leaderboard accounts and lists exact on-chain liquidation prices and distance from mark price.
 - **Real-time WebSocket depth & OI stream (`stream`)**: Subscribes to `l2Book`, `trades`, and `activeAssetCtx` via `WebsocketClient` to stream large liquidity walls, market sweeps, and open interest shifts as terminal output or NDJSON, with dry-run webhook alerts by default (`--live` opt-in).
 - **JSON & CSV export (`export`)**: Exports full heatmap buckets and order book analytics for downstream dashboards, scripts, or research workflows.
+- **Custom leverage tier weighting (`--leverages`)**: Model your own leverage distribution, either as a plain tier list (`--leverages 5,10,25,50`) or with explicit weights (`--leverages 5:1,10:3,25:2,50:1`). Tiers above the market maximum leverage are skipped with a clear note.
+- **Structured cluster export (`--out`, `--format json|csv`)**: Write computed liquidation clusters from the `heatmap` command to JSON or RFC 4180 CSV, with price bucket, long and short notional USD, cumulative open interest exposure from the mark price, and distance from mark in percent and basis points.
+- **Self-contained HTML heatmap (`--html`)**: Generate a zero-dependency, dark-theme interactive HTML file with liquidation bars around the mark price, hover details, long/short toggles, top magnet levels, the leverage distribution, and a live open interest and funding summary that opens directly in any browser.
 - **Mainnet & testnet support**: Works out of the box with zero API keys on mainnet and supports `--testnet` on every command.
 
 ## Quick start
@@ -47,6 +50,12 @@ node dist/cli.js stream --coin BTC --duration 15 --wall-usd 250000 --webhook htt
 
 # Export a SOL heatmap to CSV
 node dist/cli.js export --coin SOL --format csv --out sol-heatmap.csv
+
+# Model a custom weighted leverage distribution and export clusters plus an HTML heatmap
+node dist/cli.js heatmap --coin BTC --leverages 5:1,10:3,25:2 --out btc-clusters.csv --html btc-heatmap.html
+
+# Export ETH liquidation clusters as JSON
+node dist/cli.js heatmap --coin ETH --leverages 5,10,25 --out eth-clusters.json --format json
 
 # Run against Hyperliquid testnet
 node dist/cli.js heatmap --coin ETH --range 6 --buckets 10 --testnet
@@ -106,6 +115,32 @@ $500.0K          47231.4   0.83 bps      47226.1   0.29 bps
 $1.00M           47233.4   1.24 bps      47225.6   0.41 bps
 ```
 
+## Leverage weighting, cluster export, and HTML heatmaps
+
+By default the heatmap spreads open interest across the leverage tiers 5x, 10x, 20x, 25x, 40x, and 50x using built-in tier weights. Pass `--leverages` to choose your own tiers, and add `:<weight>` to each tier to set its share of the modelled open interest:
+
+```bash
+node dist/cli.js heatmap --coin BTC --leverages 5,10,25,50
+node dist/cli.js heatmap --coin BTC --leverages 5:1,10:3,25:2,50:1
+```
+
+Weights are relative and normalised to 100%. Give either every tier a weight or none. Invalid, duplicate, or non-positive entries stop the command with a descriptive error.
+
+On the `heatmap` command, `--out <path>` writes the computed liquidation clusters. The format is chosen by `--format json|csv`, or inferred from a `.csv` extension, and defaults to JSON. Each cluster row contains:
+
+| Field | Description |
+| --- | --- |
+| `price_low`, `price_high`, `price_mid` | Price bucket bounds and midpoint |
+| `distance_pct`, `distance_bps` | Distance of the bucket midpoint from the mark price |
+| `side` | `long`, `short`, `mixed`, or `none` |
+| `long_notional_usd`, `short_notional_usd`, `total_notional_usd` | Estimated liquidation notional in the bucket |
+| `cumulative_oi_exposure_usd`, `cumulative_oi_exposure_pct` | Cumulative estimated liquidation notional from the mark price out to the bucket, in USD and as a percentage of open interest |
+| `book_bid_usd`, `book_ask_usd`, `intensity` | Resting L2 depth in the bucket and relative heatmap intensity |
+
+CSV output follows RFC 4180 with CRLF line endings and quoted fields where needed. JSON output also includes the market summary, the normalised leverage distribution, and the top magnet levels.
+
+`--html <path>` writes a single HTML file with inline styles and scripts, so it can be opened or shared without a server. Hover over any band to see its liquidation notional, cumulative exposure, and L2 depth.
+
 ## Programmatic usage
 
 You can also import the heatmap, order book, and open interest helpers directly in your own TypeScript or Node.js projects:
@@ -146,7 +181,7 @@ console.log({
 
 | Command | Description | Key flags |
 | --- | --- | --- |
-| `heatmap` | Build liquidation heatmap and L2 wall map | `--coin`, `--range`, `--buckets`, `--leverages`, `--sig-figs`, `--testnet`, `--json` |
+| `heatmap` | Build liquidation heatmap and L2 wall map | `--coin`, `--range`, `--buckets`, `--leverages`, `--sig-figs`, `--out`, `--format json\|csv`, `--html`, `--testnet`, `--json` |
 | `orderbook` | L2 order book depth, walls, imbalance, slippage | `--coin`, `--sig-figs`, `--testnet`, `--json` |
 | `oi` | Open interest, volume, funding, and OI cap table | `--top`, `--sort oi\|volume\|funding\|ratio`, `--testnet`, `--json` |
 | `wallets` | Exact on-chain liquidation levels for wallets | `--coin`, `--wallets 0x...`, `--leaderboard`, `--buckets`, `--testnet`, `--json` |

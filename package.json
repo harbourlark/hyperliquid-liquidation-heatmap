@@ -1,6 +1,6 @@
 {
   "name": "hyperliquid-liquidation-heatmap",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Zero-API-key TypeScript CLI and library for Hyperliquid liquidation heatmaps, L2 order book liquidity walls, open interest analytics, and real-time WebSocket depth alerts via @siebly/hyperliquid-api.",
   "type": "module",
   "main": "./dist/index.js",

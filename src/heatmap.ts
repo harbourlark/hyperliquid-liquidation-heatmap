@@ -14,6 +14,11 @@ import type {
   WalletPositionRisk,
   WalletScanResult,
 } from './types.js';
+import {
+  resolveLeverageTiers,
+  tiersFromLeverages,
+  type LeverageTier,
+} from './leverage.js';
 
 export function maintenanceMarginRate(maxLeverage: number): number {
   const safeMax = Math.max(2, maxLeverage);
@@ -47,10 +52,10 @@ export interface BuildHeatmapOptions {
   rangePct?: number;
   bucketCount?: number;
   leverages?: number[];
+  /** Leverage tiers with optional custom weights (takes precedence over leverages). */
+  leverageTiers?: LeverageTier[];
   onChainPositions?: WalletPositionRisk[];
 }
-
-const DEFAULT_LEVERAGES = [5, 10, 20, 25, 40, 50];
 
 export function buildLiquidationHeatmap(options: BuildHeatmapOptions): HeatmapSummary {
   const { market, network, candles, bids, asks } = options;
@@ -65,10 +70,14 @@ export function buildLiquidationHeatmap(options: BuildHeatmapOptions): HeatmapSu
 
   const rangePct = Math.max(1, Math.min(50, options.rangePct ?? 8));
   const bucketCount = Math.max(8, Math.min(60, options.bucketCount ?? 24));
-  const leverages = (options.leverages ?? DEFAULT_LEVERAGES)
-    .filter((l) => Number.isFinite(l) && l >= 2 && l <= maxLeverage)
-    .sort((a, b) => a - b);
-  const activeLeverages = leverages.length > 0 ? leverages : [Math.min(5, maxLeverage), maxLeverage];
+  const requestedTiers =
+    options.leverageTiers && options.leverageTiers.length > 0
+      ? options.leverageTiers
+      : options.leverages
+        ? tiersFromLeverages(options.leverages)
+        : undefined;
+  const resolved = resolveLeverageTiers(requestedTiers, maxLeverage);
+  const activeLeverages = resolved.tiers.map((t) => t.leverage);
 
   const minPrice = markPrice * (1 - rangePct / 100);
   const maxPrice = markPrice * (1 + rangePct / 100);
@@ -122,15 +131,9 @@ export function buildLiquidationHeatmap(options: BuildHeatmapOptions): HeatmapSu
     anchors.push({ price: markPrice, weight: 1 });
   }
 
-  // Weight leverage tiers (mid-high leverage tiers carry dense retail/perp clustering)
-  const levWeights = activeLeverages.map((lev) => {
-    if (lev <= 5) return 0.12;
-    if (lev <= 10) return 0.24;
-    if (lev <= 20) return 0.26;
-    if (lev <= 25) return 0.18;
-    return 0.12;
-  });
-  const totalLevWeight = levWeights.reduce((a, b) => a + b, 0);
+  // Weight leverage tiers (custom distribution when supplied, otherwise default tier weights)
+  const levWeights = resolved.normalisedWeights;
+  const totalLevWeight = 1;
 
   // Bias slightly by funding sign: positive funding indicates slightly heavier long positioning
   const fundingBias = Math.max(-0.08, Math.min(0.08, fundingHourlyPct * 8));
@@ -198,6 +201,10 @@ export function buildLiquidationHeatmap(options: BuildHeatmapOptions): HeatmapSu
     maxLeverage,
     rangePct,
     leverages: activeLeverages,
+    leverageWeights: resolved.tiers.map((t, i) => ({
+      leverage: t.leverage,
+      weight: Number((resolved.normalisedWeights[i] ?? 0).toFixed(6)),
+    })),
     totalEstimatedLongLiqUsd,
     totalEstimatedShortLiqUsd,
     topLongMagnet,
