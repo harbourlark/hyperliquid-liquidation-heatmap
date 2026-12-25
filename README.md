@@ -206,6 +206,8 @@ When `--webhook <URL>` is passed to `stream`, the CLI runs in dry-run mode by de
 
 Read the [Hyperliquid SDK documentation](https://docs.siebly.com/hyperliquid/) or visit [Siebly](https://siebly.com) ([siebly.io](https://siebly.io)) for full REST, WebSocket, and TypeScript examples.
 
+Video walkthrough: [Hyperliquid Liquidation Tracker in TypeScript: SDK Tutorial](https://youtu.be/EtzTi3uSBk0)
+
 ## Development
 
 ```bash
